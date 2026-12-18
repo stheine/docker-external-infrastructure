@@ -29,22 +29,30 @@ networks:
     enable_ipv6: true
 
 services:
-  certbot:
+#  certbot:
+#    restart: always
+#    build: certbot
+#    stop_signal: SIGKILL
+#    network_mode: host
+#    hostname: ipv4-certbot
+#    volumes:
+#      - ./certbot/renew.sh:/renew.sh:ro
+#      - /var/run/docker.sock:/var/run/docker.sock
+#      - letsencrypt:/etc/letsencrypt:nocopy
+#      - letsencrypt_www:/var/letsencrypt
+
+  neveridle:
+    build: neveridle
+    hostname: ipv4-neveridle
     restart: always
-    build: certbot
-    stop_signal: SIGKILL
-    network_mode: host
-    hostname: ipv4-certbot
-    volumes:
-      - ./certbot/renew.sh:/renew.sh:ro
-      - /var/run/docker.sock:/var/run/docker.sock
-      - letsencrypt:/etc/letsencrypt:nocopy
-      - letsencrypt_www:/var/letsencrypt
+    command: -c 1h -m 1 -n 12h
 
   nginx:
     restart: always
     image: nginx:alpine
     hostname: ipv4-nginx
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
     stop_signal: SIGKILL
     networks:
       - ip6net
@@ -77,9 +85,34 @@ services:
     volumes:
       - uptime-kuma:/app/data:nocopy
 
+  snowflake-proxy:
+    restart: always
+    image: thetorproject/snowflake-proxy:latest
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    network_mode: host
+
+  watchtower:
+    image: nickfedor/watchtower
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    hostname: watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    secrets:
+      - watchtower_notification_url
+    environment:
+      WATCHTOWER_LABEL_ENABLE: 1
+      WATCHTOWER_NOTIFICATION_URL: /run/secrets/watchtower_notification_url
+      WATCHTOWER_NOTIFICATION_EMAIL_SUBJECTTAG: ipv4
+
   wireguard-forward:
     restart: always
     build: wireguard-forward
     hostname: wireguard-forward
     stop_signal: SIGKILL
     network_mode: host
+
+secrets:
+  watchtower_notification_url:
+    file: /home/stheine/data/watchtower/notification_url.txt
